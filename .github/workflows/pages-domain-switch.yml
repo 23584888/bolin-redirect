@@ -7,24 +7,28 @@ on:
 
 permissions:
   contents: write
-  pages: write
 
 jobs:
-  update:
+  copy:
     if: ${{ github.actor != 'github-actions[bot]' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Clear old custom domain on redirect repo
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          ref: main
+      - name: Copy site from bolin-site
         run: |
-          resp=$(curl -sS -w '\nHTTP_STATUS:%{http_code}\n' -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/repos/23584888/bolin-redirect/pages -d '{"cname":null,"https_enforced":true}')
-          printf '%s\n' "$resp" > pages-api-result.txt
-      - name: Commit result
+          curl -fsSL "https://raw.githubusercontent.com/23584888/bolin-site/b41ab4913ca6c6f077158876916d595823e8dbc1/index.html" -o index.html
+          mkdir -p img
+          rm -f img/*.b64
+          for n in $(seq -w 1 39); do
+            curl -fsSL "https://raw.githubusercontent.com/23584888/bolin-site/b41ab4913ca6c6f077158876916d595823e8dbc1/img/${n}.b64" -o "img/${n}.b64"
+          done
+          ls img | wc -l
+      - name: Commit site
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add pages-api-result.txt
-          git commit -m "debug: pages api result" || true
+          git add index.html img
+          git commit -m "feat: 叁z瓦为.xyz 主站内容上线"
           git push
