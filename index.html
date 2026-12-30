@@ -475,6 +475,8 @@
   }
   .up-go:disabled{opacity:.45; box-shadow:none; cursor:default;}
   .up-msg{margin:8px 0 0; min-height:16px; font-size:12px; color:var(--muted); text-align:center; line-height:1.5;}
+  .admin-sheet{width:min(420px,100%);}
+  .admin-sheet .up-nick{margin-top:4px;}
 
   @media (prefers-reduced-motion:reduce){
     .tile::before{animation:none;}
@@ -569,6 +571,22 @@
       <button class="cmt-send" id="cmtSend" type="button">发送</button>
     </div>
     <p class="up-msg" id="cmtMsg" role="status"></p>
+  </div>
+</div>
+
+<div class="up-modal" id="adminModal" aria-hidden="true">
+  <div class="up-mask" id="adminMask"></div>
+  <div class="up-sheet admin-sheet" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <div class="up-top">
+      <h3 id="adminTitle">管理登录</h3>
+      <button class="up-x" id="adminClose" type="button" aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="up-tip">输入管理口令后可以审核新投稿、处理举报和删除内容。</p>
+    <input id="adminInput" class="up-nick" type="password" maxlength="128" placeholder="管理口令" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="up-go" id="adminGo" type="button">进入管理</button>
+    <p class="up-msg" id="adminMsg" role="status"></p>
   </div>
 </div>
 
@@ -697,6 +715,36 @@
       });
   }
 
+  var adminModal = document.getElementById('adminModal');
+  var adminInput = document.getElementById('adminInput');
+  var adminGo = document.getElementById('adminGo');
+  var adminMsg = document.getElementById('adminMsg');
+  var adminClose = document.getElementById('adminClose');
+  var adminMask = document.getElementById('adminMask');
+  function openAdminGate(){
+    adminMsg.textContent = '';
+    adminInput.value = '';
+    adminModal.classList.add('open');
+    adminModal.setAttribute('aria-hidden', 'false');
+    setTimeout(function(){ try { adminInput.focus(); } catch (e) {} }, 120);
+  }
+  function closeAdminGate(){
+    adminModal.classList.remove('open');
+    adminModal.setAttribute('aria-hidden', 'true');
+  }
+  function submitAdminGate(){
+    var k = adminInput.value.trim();
+    if (!k){ adminMsg.textContent = '先输入管理口令'; adminInput.focus(); return; }
+    adminKey = k; manageMode = true;
+    updateAdminUI();
+    closeAdminGate();
+    loadUploads(adminKey);
+  }
+  adminGo.addEventListener('click', submitAdminGate);
+  adminInput.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); submitAdminGate(); } });
+  adminClose.addEventListener('click', closeAdminGate);
+  adminMask.addEventListener('click', closeAdminGate);
+
   upAdminBtn.addEventListener('click', function(){
     if (manageMode){
       manageMode = false; adminKey = '';
@@ -704,13 +752,7 @@
       loadUploads();
       return;
     }
-    var k = window.prompt('输入管理口令（用来审核 / 删投稿）');
-    if (k === null) return;
-    k = k.trim();
-    if (!k) return;
-    adminKey = k; manageMode = true;
-    updateAdminUI();
-    loadUploads(adminKey);
+    openAdminGate();
   });
 
   lbReport.addEventListener('click', function(){
