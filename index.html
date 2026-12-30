@@ -581,7 +581,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <p class="up-tip">支持 JPG / PNG / WebP / GIF / AVIF 图片（≤ 25MB）和 MP4 / WebM / MOV 视频（≤ 60MB）。传上去大家都能看到。<br><b>实况照片</b>：把照片和同名的视频一起选上（如 IMG_001.jpg + IMG_001.mov），会自动合成一条「实况」；手机相册里的动态照片（带内嵌视频的 jpg）也能自动识别。<br><b>禁止上传涉黄、血腥暴力、违法违规内容</b>：违规词会被直接拦截；署名不能搞道德绑架（如“不点赞”“不评论”）或使用政治人物姓名；同一访客对每条投稿只能举报一次，被 3 个不同访客举报会先暂挂待审核，5 分钟复核没问题自动放回。</p>
+    <p class="up-tip">支持 JPG / PNG / WebP / GIF / AVIF 图片（≤ 25MB）和 MP4 / WebM / MOV 视频（≤ 60MB）。上传后需管理员审核，通过后才会公开展示。<br><b>实况照片</b>：把照片和同名的视频一起选上（如 IMG_001.jpg + IMG_001.mov），会自动合成一条「实况」；手机相册里的动态照片（带内嵌视频的 jpg）也能自动识别。<br><b>禁止上传涉黄、血腥暴力、违法违规内容</b>：违规词会被直接拦截；署名不能搞道德绑架（如“不点赞”“不评论”）或使用政治人物姓名；同一访客对每条投稿只能举报一次，被 3 个不同访客举报会先暂挂待审核，5 分钟复核没问题自动放回。</p>
     <label class="up-pick">
       <input id="upInput" type="file" accept="image/*,video/*" multiple>
       <span>＋ 选择图片或视频</span>
@@ -758,7 +758,7 @@
     if (n >= 1024) return Math.max(1, Math.round(n / 1024)) + 'KB';
     return n + 'B';
   }
-  function keyFor(item){ return (item.hidden && adminKey) ? '&key=' + encodeURIComponent(adminKey) : ''; }
+  function keyFor(item){ return adminKey ? '&key=' + encodeURIComponent(adminKey) : ''; }
   function authHeaders(extra){
     var h = {'Authorization': 'Bearer ' + FN_TOKEN};
     if (extra) for (var k in extra) h[k] = extra[k];
@@ -1086,7 +1086,7 @@
   function renderTop(){
     var list = [];
     uploads.forEach(function(it){
-      if (it.hidden) return;
+      if (it.hidden || it.pendingReview) return;
       list.push({id: it.id, kind: it.kind, up: it});
     });
     for (var i = 0; i < N0; i++) list.push({id: 'b' + pad(i + 1), kind: 'base', i: i});
@@ -1208,20 +1208,30 @@
         lbdg.textContent = '◎ 实况';
         btn.appendChild(lbdg);
       }
-      if (manageMode && (item.hidden || item.reports)){
-        btn.classList.toggle('is-hidden', !!item.hidden);
+      if (manageMode && (item.hidden || item.reports || item.pendingReview)){
+        btn.classList.toggle('is-hidden', !!(item.hidden || item.pendingReview));
         var hb = document.createElement('span');
         hb.className = 'vhide';
-        hb.textContent = (item.hidden ? '已下架' : '') + (item.reports ? (item.hidden ? ' · ' : '') + item.reports + '次举报' : '');
-        btn.appendChild(hb);
-        if (item.hidden){
-          hb.textContent = (item.pending ? '待审核中' : '已下架') + (item.reports ? ' · ' + item.reports + '次举报' : '') + ' · 点此放回'; hb.style.pointerEvents = 'auto';
+        if (item.pendingReview && !item.hidden){
+          hb.textContent = '待审核 · 点此通过';
+          hb.style.pointerEvents = 'auto';
           hb.addEventListener('click', function(e){
             e.stopPropagation();
-            fetchRetry(FN_BASE + '/restore?id=' + encodeURIComponent(item.id) + '&key=' + encodeURIComponent(adminKey), {method: 'POST', headers: authHeaders(), credentials: 'omit'}, 2)
+            fetchRetry(FN_BASE + '/approve?id=' + encodeURIComponent(item.id) + '&key=' + encodeURIComponent(adminKey), {method: 'POST', headers: authHeaders(), credentials: 'omit'}, 2)
               .then(function(){ loadUploads(adminKey); }).catch(function(x){ alert(x.message); });
           });
+        } else {
+          hb.textContent = (item.hidden ? '已下架' : '') + (item.reports ? (item.hidden ? ' · ' : '') + item.reports + '次举报' : '');
+          if (item.hidden){
+            hb.textContent = (item.pending ? '待审核中' : '已下架') + (item.reports ? ' · ' + item.reports + '次举报' : '') + ' · 点此放回'; hb.style.pointerEvents = 'auto';
+            hb.addEventListener('click', function(e){
+              e.stopPropagation();
+              fetchRetry(FN_BASE + '/restore?id=' + encodeURIComponent(item.id) + '&key=' + encodeURIComponent(adminKey), {method: 'POST', headers: authHeaders(), credentials: 'omit'}, 2)
+                .then(function(){ loadUploads(adminKey); }).catch(function(x){ alert(x.message); });
+            });
+          }
         }
+        btn.appendChild(hb);
       }
       if (manageMode){
         var del = document.createElement('span');
@@ -2525,7 +2535,7 @@
       state.className = 'up-state';
       if (en.err) state.textContent = en.err;
       else if (en.status === 'uploading') state.textContent = '上传中 ' + Math.round((en.progress || 0) * 100) + '%';
-      else if (en.status === 'done') state.textContent = '完成 ✓';
+      else if (en.status === 'done') state.textContent = '待审核 ✓';
       else if (en.status === 'fail') state.textContent = en.errMsg || '失败';
       else state.textContent = '等待';
 
@@ -2709,7 +2719,7 @@
         }).then(function(item){
           en.status = 'done';
           succ++;
-          uploads.unshift(item);
+          if (manageMode || !item.pendingReview) uploads.unshift(item);
           renderPicked();
         }).catch(function(err){
           en.status = 'fail';
@@ -2725,7 +2735,7 @@
       renderPicked();
       if (succ) renderAll();
       if (succ || fail){
-        upMsg.textContent = '上传完成：成功 ' + succ + ' 个' + (fail ? '，失败 ' + fail + ' 个（再点一次可以重试）' : '');
+        upMsg.textContent = '上传完成：成功 ' + succ + ' 个，已提交待审核' + (fail ? '；失败 ' + fail + ' 个（再点一次可以重试）' : '');
       }
       if (succ && !fail) setTimeout(closeUp, 700);
     });
