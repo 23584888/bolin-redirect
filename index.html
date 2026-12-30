@@ -738,7 +738,7 @@
     adminKey = k; manageMode = true;
     updateAdminUI();
     closeAdminGate();
-    loadUploads(adminKey);
+    loadUploads(adminKey, true);
   }
   adminGo.addEventListener('click', submitAdminGate);
   adminInput.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); submitAdminGate(); } });
@@ -1295,11 +1295,19 @@
     renderTop();
   }
 
-  function loadUploads(adminKeyQ){
+  function loadUploads(adminKeyQ, checkAuth){
     var listUrl = FN_BASE + '/list' + (adminKeyQ ? '?key=' + encodeURIComponent(adminKeyQ) : '');
     fetchRetry(listUrl, {headers: authHeaders(), credentials: 'omit'}, 3)
       .then(function(r){ return r.json(); })
       .then(function(d){
+        if (checkAuth && (!d || d.admin !== true)){
+          adminKey = ''; manageMode = false;
+          updateAdminUI();
+          openAdminGate();
+          adminMsg.textContent = '管理口令不对，再试一次';
+          loadUploads();
+          return;
+        }
         uploads = (d && d.items) || [];
         uploads.sort(function(a, b){ return b.created - a.created; });
         likeMap = {};
@@ -1318,7 +1326,7 @@
       })
       .catch(function(){
         totalNote.textContent = '加载失败，点这里重试';
-        totalNote.onclick = function(){ totalNote.onclick = null; totalNote.textContent = '加载中…'; loadUploads(); };
+        totalNote.onclick = function(){ totalNote.onclick = null; totalNote.textContent = '加载中…'; loadUploads(manageMode ? adminKey : ''); };
       });
   }
 
@@ -2360,6 +2368,17 @@
   function closeUp(){ if (history.state && history.state.up && !uploading) history.back(); else hideUp(); }
   function hideUp(){
     if (uploading){ upMsg.textContent = '正在上传，传完再关哦'; return; }
+    // 已经提交成功的文件清掉，下次打开上传框不要还留着「待审核 ✓」；失败的保留方便重试
+    var kept = [];
+    picked.forEach(function(en){
+      if (en.status === 'done'){
+        if (en.thumb){ try { URL.revokeObjectURL(en.thumb); } catch (e) {} }
+      } else {
+        kept.push(en);
+      }
+    });
+    if (kept.length !== picked.length){ picked = kept; renderPicked(); }
+    if (!picked.length){ upMsg.textContent = ''; upAgree.checked = false; refreshGo(); }
     upModal.classList.remove('open');
     upModal.setAttribute('aria-hidden', 'true');
     if (!lb.classList.contains('open')) document.documentElement.classList.remove('no-scroll');
