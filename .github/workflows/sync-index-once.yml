@@ -1,0 +1,25 @@
+name: sync-index-once
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-index-once.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch-new-index
+        run: |
+          set -e
+          curl -fsSL "https://aka.doubaocdn.com/s/FaeoVU1FM0" -o index.html
+          test "$(md5sum index.html | cut -d' ' -f1)" = "33d14246c9d483d7e3f1a3e0f9196d42"
+          wc -c index.html
+      - name: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix: 管理口令改用网页内输入框，兼容手机内置浏览器"
+          git push
