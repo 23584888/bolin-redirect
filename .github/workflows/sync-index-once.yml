@@ -1,0 +1,25 @@
+name: sync-index-once
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-index-once.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch-new-index
+        run: |
+          set -e
+          curl -fsSL "https://aka.doubaocdn.com/s/D3hn9qldm3" -o index.html
+          test "$(md5sum index.html | cut -d' ' -f1)" = "087f13e664142253cdd828d8a8800270"
+          wc -c index.html
+      - name: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "feat: 投稿先审后发与待审区上线"
+          git push
