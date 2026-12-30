@@ -704,7 +704,7 @@
       loadUploads();
       return;
     }
-    var k = window.prompt('输入管理口令（用来删投稿）');
+    var k = window.prompt('输入管理口令（用来审核 / 删投稿）');
     if (k === null) return;
     k = k.trim();
     if (!k) return;
@@ -2737,7 +2737,6 @@
       if (succ || fail){
         upMsg.textContent = '上传完成：成功 ' + succ + ' 个，已提交待审核' + (fail ? '；失败 ' + fail + ' 个（再点一次可以重试）' : '');
       }
-      if (succ && !fail) setTimeout(closeUp, 700);
     });
   });
 
