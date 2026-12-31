@@ -1,0 +1,23 @@
+name: sync index once
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-index-once.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: download and verify
+        run: |
+          set -e
+          curl -fsSL "https://aka.doubaocdn.com/s/A2mVsOSMCc" -o index.html
+          test "$(md5sum index.html | cut -d' ' -f1)" = "86617cfd79c4ffc1e4ffe3ca52ec2713"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if git diff --cached --quiet; then echo 'no change'; exit 0; fi
+          git commit -m "fix: 视频 HEVC 兼容提示与已有视频转码修复"
+          git push
