@@ -322,6 +322,14 @@
   .lb-stage.dragging img,.lb-stage.dragging video{cursor:grabbing;}
   .lb-stage.has-video{padding:54px 0 calc(70px + env(safe-area-inset-bottom));}
   .lb-stage.has-video video{border-radius:0; box-shadow:none;}
+  .lb-vid-msg{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:5; width:max-content; max-width:min(430px,86vw); padding:14px 18px;
+    border-radius:14px; background:rgba(12,16,30,.88); border:1px solid rgba(255,255,255,.18);
+    color:#fff; font-size:13px; line-height:1.7; text-align:center; pointer-events:none;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .lb-vid-msg[hidden]{display:none;}
   .lb-zoom{
     position:absolute; z-index:4; top:calc(10px + env(safe-area-inset-top)); left:8px;
     display:flex; align-items:center; gap:1px; padding:2px;
@@ -447,6 +455,7 @@
   .up-imeta{flex:1; min-width:0;}
   .up-name{font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .up-isub{font-size:11px; color:var(--muted); margin-top:1px;}
+  .up-hevc-warn{font-size:11px; color:#d38218; margin-top:2px; line-height:1.45;}
   .up-bar{height:4px; border-radius:2px; background:#dde2f0; margin-top:6px; overflow:hidden;}
   .up-bar i{display:block; height:100%; width:0; border-radius:2px; background:linear-gradient(90deg,#4250ff,#ff5fa8); transition:width .2s linear;}
   .up-item.ok .up-bar i{background:#43c67a;}
@@ -539,7 +548,7 @@
   </button>
   <div class="lb-stage" id="stage">
     <img id="lbImg" alt="">
-    <div class="lb-video-wrap" id="lbVideoWrap"><video id="lbVid" controls playsinline loop preload="metadata"></video></div>
+    <div class="lb-video-wrap" id="lbVideoWrap"><video id="lbVid" controls playsinline loop preload="metadata"></video><div class="lb-vid-msg" id="lbVidMsg" hidden></div></div>
   </div>
   <button class="lb-btn lb-next" id="lbNext" type="button" aria-label="下一张">
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
@@ -599,7 +608,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <p class="up-tip">支持 JPG / PNG / WebP / GIF / AVIF 图片（≤ 25MB）和 MP4 / WebM / MOV 视频（≤ 60MB）。上传后需管理员审核，通过后才会公开展示。<br><b>实况照片</b>：把照片和同名的视频一起选上（如 IMG_001.jpg + IMG_001.mov），会自动合成一条「实况」；手机相册里的动态照片（带内嵌视频的 jpg）也能自动识别。<br><b>禁止上传涉黄、血腥暴力、违法违规内容</b>：违规词会被直接拦截；署名不能搞道德绑架（如“不点赞”“不评论”）或使用政治人物姓名；同一访客对每条投稿只能举报一次，被 3 个不同访客举报会先暂挂待审核，5 分钟复核没问题自动放回。</p>
+    <p class="up-tip">支持 JPG / PNG / WebP / GIF / AVIF 图片（≤ 25MB）和 MP4 / WebM / MOV 视频（≤ 60MB）。<b>视频建议用 H.264 编码的 MP4</b>：H.265/HEVC 在部分电脑浏览器上只能听到声音、看不到画面。上传后需管理员审核，通过后才会公开展示。<br><b>实况照片</b>：把照片和同名的视频一起选上（如 IMG_001.jpg + IMG_001.mov），会自动合成一条「实况」；手机相册里的动态照片（带内嵌视频的 jpg）也能自动识别。<br><b>禁止上传涉黄、血腥暴力、违法违规内容</b>：违规词会被直接拦截；署名不能搞道德绑架（如“不点赞”“不评论”）或使用政治人物姓名；同一访客对每条投稿只能举报一次，被 3 个不同访客举报会先暂挂待审核，5 分钟复核没问题自动放回。</p>
     <label class="up-pick">
       <input id="upInput" type="file" accept="image/*,video/*" multiple>
       <span>＋ 选择图片或视频</span>
@@ -779,6 +788,7 @@
   var lb = document.getElementById('lb');
   var lbImg = document.getElementById('lbImg');
   var lbVid = document.getElementById('lbVid');
+  var lbVidMsg = document.getElementById('lbVidMsg');
   var lbCounter = document.getElementById('lbCounter');
   var lbZoomOut = document.getElementById('lbZoomOut');
   var lbZoomIn = document.getElementById('lbZoomIn');
@@ -1522,7 +1532,18 @@
     lb.classList.remove('arrows-on');
   }
 
+  function hideVidMsg(){
+    lbVidMsg.hidden = true;
+    lbVidMsg.textContent = '';
+  }
+  function showVidMsg(){
+    if (lbVid.videoWidth > 0) return;
+    lbVidMsg.textContent = '这个视频当前浏览器放不出画面（常见于 H.265/HEVC 编码），声音是正常的。可以换手机看，或下载到电脑用 PotPlayer / VLC 打开。';
+    lbVidMsg.hidden = false;
+  }
+
   function stopVideo(){
+    hideVidMsg();
     lbVid.onloadeddata = null;
     lbVid.onerror = null;
     try { lbVid.pause(); } catch (e) {}
@@ -1694,6 +1715,7 @@
     }
     if (item.kind === 'video'){
       stopVideo();
+      hideVidMsg();
       lbVid.controls = false;
       lbFull.hidden = true;
       lbRotate.hidden = true;
@@ -1724,6 +1746,7 @@
         lbFull.hidden = false;
         lbRotate.hidden = true;
         resetView();
+        if (lbVid.videoWidth === 0) showVidMsg();
       };
       lbVid.onloadeddata = revealVideo;
       lbVid.onerror = function(){
@@ -2141,6 +2164,9 @@
       lbVid.controls = true;
       lbFull.hidden = false;
       lbRotate.hidden = true;
+      setTimeout(function(){
+        if (!livePlaying && stageEl.classList.contains('has-video') && lbVid.style.display !== 'none' && lbVid.videoWidth === 0) showVidMsg();
+      }, 300);
     }
     lb.classList.add('video-playing');
   });
@@ -2458,6 +2484,7 @@
       if (!err){
         measure(en);
         if (kind === 'image' && !en.liveFile) detectMotion(en);
+        if (kind === 'video') detectHevc(en);
       }
     }
     renderPicked();
@@ -2486,6 +2513,25 @@
       en.liveBlob = new Blob([u8.subarray(start)], {type: 'video/mp4'});
       en.liveMode = 'motion';
       renderPicked();
+    }).catch(function(){});
+  }
+
+  function detectHevc(en){
+    if (en.kind !== 'video' || !en.file || !en.file.slice || !en.file.size) return;
+    var f = en.file, chunk = 1024 * 1024;
+    var jobs = [f.slice(0, Math.min(f.size, chunk)).arrayBuffer()];
+    if (f.size > chunk) jobs.push(f.slice(Math.max(0, f.size - chunk)).arrayBuffer());
+    Promise.all(jobs).then(function(bufs){
+      for (var j = 0; j < bufs.length; j++){
+        var u8 = new Uint8Array(bufs[j]);
+        for (var p = 0; p + 4 <= u8.length; p++){
+          if ((u8[p]===0x68 && u8[p+1]===0x76 && u8[p+2]===0x63 && u8[p+3]===0x31) || // hvc1
+              (u8[p]===0x68 && u8[p+1]===0x65 && u8[p+2]===0x76 && u8[p+3]===0x31) || // hev1
+              (u8[p]===0x68 && u8[p+1]===0x76 && u8[p+2]===0x63 && u8[p+3]===0x43)){ // hvcC
+            en.hevc = true; renderPicked(); return;
+          }
+        }
+      }
     }).catch(function(){});
   }
 
@@ -2590,6 +2636,7 @@
       if (en.w && en.h) sub += ' · ' + en.w + '×' + en.h;
       meta.innerHTML = '<div class="up-name">' + esc(en.file.name) + '</div>'
         + '<div class="up-isub">' + esc(sub) + '</div>'
+        + (en.hevc ? '<div class="up-hevc-warn">⚠ H.265/HEVC 编码：部分电脑浏览器只出声不出画面，建议先转成 H.264 MP4 再传</div>' : '')
         + '<div class="up-bar"><i style="width:' + Math.round((en.progress || 0) * 100) + '%"></i></div>';
 
       var state = document.createElement('div');
