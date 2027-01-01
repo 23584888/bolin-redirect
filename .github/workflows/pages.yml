@@ -21,8 +21,8 @@ jobs:
       - name: Sync round2 frontend files
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 --retry-delay 2 -o index.html.new "https://aka.doubaocdn.com/s/TkNjBKvnZx"
-          curl -fsSL --retry 3 --retry-delay 2 -o 404.html.new "https://aka.doubaocdn.com/s/2hJKDI43OH"
+          curl -fsSL --retry 2 --retry-delay 2 -o index.html.new "https://envs.sh/icUajq7R.html"
+          curl -fsSL --retry 2 --retry-delay 2 -o 404.html.new "https://envs.sh/ZqVc39yM.html"
           test "$(md5sum index.html.new | cut -d' ' -f1)" = "fec0df688b76f5665528aba36a3354c9"
           test "$(md5sum 404.html.new | cut -d' ' -f1)" = "c623d805ca2f592be24c8290dcb6e7be"
           mv index.html.new index.html
