@@ -1,10 +1,10 @@
-name: Deploy redirect page
+name: Deploy site
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -18,6 +18,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Sync round2 frontend files
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 2 -o index.html.new "https://aka.doubaocdn.com/s/TkNjBKvnZx"
+          curl -fsSL --retry 3 --retry-delay 2 -o 404.html.new "https://aka.doubaocdn.com/s/2hJKDI43OH"
+          test "$(md5sum index.html.new | cut -d' ' -f1)" = "fec0df688b76f5665528aba36a3354c9"
+          test "$(md5sum 404.html.new | cut -d' ' -f1)" = "c623d805ca2f592be24c8290dcb6e7be"
+          mv index.html.new index.html
+          mv 404.html.new 404.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html 404.html
+          if git diff --cached --quiet; then
+            echo "No file changes to commit"
+          else
+            git commit -m "Update round2 frontend files"
+            git push origin HEAD:main
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
